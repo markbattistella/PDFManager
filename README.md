@@ -176,6 +176,31 @@ func generatePDF() {
 }
 ```
 
+### Long documents
+
+A long document keeps the main actor busy for as long as it takes to lay out and draw it. Use the `async` overload with a `progress` closure to split that work at page boundaries. The interface can then redraw, show a progress bar, and respond to cancelling the task between pages.
+
+```swift
+func generatePDF() async {
+    do {
+        let url = try await manager.export(
+            lines,
+            config: config,
+            progress: { fraction in self.progress = fraction },
+            header: { page, total in InvoiceHeader(currentPage: page, totalPages: total) },
+            content: { items in InvoiceContent(items: items) },
+            footer: { _, _ in InvoiceFooter() }
+        )
+    } catch is CancellationError {
+        // The temporary file has already been removed
+    } catch {
+        // Handle PDFExportError
+    }
+}
+```
+
+`progress` never goes backwards and reaches `1` when the file is complete. The work still runs on the main actor, so the document takes as long as it does; it just no longer blocks the interface for all of it.
+
 ### Watermarks
 
 Pass a closure returning `AnyView` to overlay a view on every page:
@@ -247,7 +272,7 @@ Each case exposes `errorTitle`, `errorDescription`, `failureReason`, and `recove
 - An item taller than the remaining content area throws `.renderingFailed`. Split that item in your data or change the document layout; the exporter does not crop it or shrink it silently.
 - Measurement and rendering use the same light colour scheme and printable width. Supply any additional environment settings consistently in your document views.
 - Use eager stacks and already-loaded data and images. `ImageRenderer` cannot capture every view, including many web, media, UIKit, and AppKit views; unsupported content can produce a placeholder.
-- Large documents still require main-actor layout and drawing. This API does not currently provide progress or asynchronous cancellation.
+- Large documents still require main-actor layout and drawing. Pagination cost follows the length of one page rather than the whole document, and the `async` overload with `progress` lets the interface stay responsive and the export be cancelled between pages.
 
 ## Contributing
 
