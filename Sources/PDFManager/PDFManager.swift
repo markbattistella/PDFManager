@@ -482,14 +482,12 @@ extension PDFManager {
             var step = 1
             while best < ceiling {
                 probe = min(best + step, ceiling)
-                if try fits(probe) {
-                    best = probe
-                    step *= 2
-                }
-                else {
+                guard try fits(probe) else {
                     ceiling = probe - 1
                     break
                 }
+                best = probe
+                step *= 2
             }
         }
         else {
